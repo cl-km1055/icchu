@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>一炷 — 瞑想タイマー</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#2a1f1a;          /* 焦茶 — 夜の御堂 */
+    --bg-deep:#211812;
+    --panel:#352822;
+    --ink:#e9dcc6;         /* 生成り */
+    --ink-soft:#a8977d;
+    --shu:#c65d3b;         /* 朱 */
+    --gold:#c9a24b;        /* 金茶 */
+    --ember:#ff9b52;
+    --stick:#d9c9a6;
+    --serif:"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho","BIZ UDMincho",serif;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    background:radial-gradient(120% 100% at 50% 0%, #33261e 0%, var(--bg) 55%, var(--bg-deep) 100%);
+    color:var(--ink);
+    font-family:var(--serif);
+    display:flex;justify-content:center;
+    min-height:100dvh;
+    user-select:none;
+  }
+  .app{width:100%;max-width:430px;padding:max(20px,env(safe-area-inset-top)) 24px max(24px,env(safe-area-inset-bottom));display:flex;flex-direction:column;min-height:100dvh}
+
+  /* ---------- 画面切替 ---------- */
+  .screen{display:none;flex:1;flex-direction:column}
+  .screen.active{display:flex}
+
+  /* ---------- ホーム ---------- */
+  header{text-align:center;margin:18px 0 6px}
+  .title{font-size:34px;font-weight:600;letter-spacing:.35em;text-indent:.35em;color:var(--ink)}
+  .subtitle{font-size:12px;letter-spacing:.3em;color:var(--ink-soft);margin-top:8px}
+  .rule{width:46px;height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent);margin:16px auto 0}
+
+  .section-label{font-size:12px;letter-spacing:.25em;color:var(--gold);margin:26px 0 12px;text-align:center}
+
+  /* ヤントラ棚 */
+  .yantra-shelf{display:flex;gap:12px;overflow-x:auto;padding:4px 2px 10px;scrollbar-width:none;justify-content:flex-start}
+  .yantra-shelf::-webkit-scrollbar{display:none}
+  .yantra-thumb{position:relative;flex:0 0 auto;width:72px;height:72px;border-radius:10px;overflow:hidden;
+    border:1px solid rgba(201,162,75,.35);background:var(--panel);cursor:pointer}
+  .yantra-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .yantra-thumb .del{position:absolute;top:2px;right:2px;width:20px;height:20px;border-radius:50%;
+    background:rgba(33,24,18,.75);color:var(--ink-soft);font-size:12px;line-height:20px;text-align:center;border:none;cursor:pointer}
+  .yantra-add{flex:0 0 auto;width:72px;height:72px;border-radius:10px;border:1px dashed rgba(201,162,75,.5);
+    background:transparent;color:var(--gold);font-size:26px;font-family:var(--serif);cursor:pointer}
+  .shelf-hint{font-size:11px;color:var(--ink-soft);text-align:center;letter-spacing:.1em}
+
+  /* 時間選択 */
+  .time-picker{display:flex;align-items:center;justify-content:center;gap:26px;margin:8px 0 4px}
+  .time-num{font-size:64px;font-weight:500;color:var(--ink);min-width:130px;text-align:center;font-variant-numeric:tabular-nums}
+  .time-num small{font-size:20px;color:var(--ink-soft);margin-left:4px}
+  .step-btn{width:52px;height:52px;border-radius:50%;border:1px solid rgba(201,162,75,.45);background:transparent;
+    color:var(--gold);font-size:26px;font-family:var(--serif);cursor:pointer;transition:background .2s}
+  .step-btn:active{background:rgba(201,162,75,.15)}
+  .presets{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:14px}
+  .preset{padding:7px 15px;border-radius:20px;border:1px solid rgba(233,220,198,.22);background:transparent;
+    color:var(--ink-soft);font-size:14px;font-family:var(--serif);cursor:pointer;transition:all .2s}
+  .preset.on{border-color:var(--shu);color:var(--ink);background:rgba(198,93,59,.15)}
+
+  .start-wrap{margin-top:auto;padding-top:28px;text-align:center}
+  .btn-main{width:100%;padding:17px;border-radius:14px;border:1px solid rgba(198,93,59,.7);
+    background:linear-gradient(180deg,rgba(198,93,59,.28),rgba(198,93,59,.16));
+    color:var(--ink);font-size:18px;letter-spacing:.45em;text-indent:.45em;font-family:var(--serif);cursor:pointer;transition:background .2s}
+  .btn-main:active{background:rgba(198,93,59,.38)}
+
+  /* ---------- ヤントラ表示 ---------- */
+  #screen-yantra{justify-content:center;align-items:center;gap:28px}
+  .yantra-view{max-width:100%;max-height:60dvh;border-radius:12px;box-shadow:0 8px 40px rgba(0,0,0,.5);
+    border:1px solid rgba(201,162,75,.3)}
+  .yantra-actions{display:flex;gap:14px;width:100%}
+  .btn-sub{flex:1;padding:14px;border-radius:12px;border:1px solid rgba(233,220,198,.25);background:transparent;
+    color:var(--ink-soft);font-size:15px;font-family:var(--serif);letter-spacing:.15em;cursor:pointer}
+  .yantra-actions .btn-main{flex:1.4;padding:14px;letter-spacing:.25em;text-indent:.25em;font-size:15px}
+
+  /* ---------- 坐 ---------- */
+  #screen-session{justify-content:space-between;align-items:center}
+  .session-top{height:40px}
+  .incense-area{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;width:100%;position:relative}
+
+  .smoke{position:absolute;bottom:0;left:50%;width:8px;height:8px;border-radius:50%;
+    background:rgba(233,220,198,.13);filter:blur(4px);opacity:0;pointer-events:none}
+  @keyframes rise{
+    0%{transform:translate(-50%,0) scale(.6);opacity:0}
+    12%{opacity:.7}
+    100%{transform:translate(calc(-50% + var(--drift)),-190px) scale(2.4);opacity:0}
+  }
+
+  .stick-zone{position:relative;height:min(300px,38dvh);display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+  .stick{width:6px;background:linear-gradient(180deg,#efe0bd,var(--stick) 30%,#c4b28e);border-radius:3px 3px 0 0;
+    position:relative;transition:height .9s linear}
+  .ember{position:absolute;top:-4px;left:50%;transform:translateX(-50%);width:10px;height:12px;border-radius:50%;
+    background:radial-gradient(circle at 50% 60%, #fff0c8 0%, var(--ember) 40%, #c4451f 75%, transparent 100%);
+    box-shadow:0 0 14px 4px rgba(255,155,82,.45);animation:glow 2.6s ease-in-out infinite}
+  @keyframes glow{0%,100%{opacity:.85;box-shadow:0 0 12px 3px rgba(255,155,82,.4)}50%{opacity:1;box-shadow:0 0 18px 6px rgba(255,155,82,.55)}}
+
+  .burner{width:120px;height:34px;margin-top:-2px;position:relative;z-index:2;
+    background:radial-gradient(120% 160% at 50% -20%, #4a382c 0%, #3a2b21 55%, #2d211a 100%);
+    border-radius:0 0 60px 60px / 0 0 40px 40px;border:1px solid rgba(201,162,75,.28);border-top:none}
+  .burner::before{content:"";position:absolute;top:-7px;left:6px;right:6px;height:14px;border-radius:50%;
+    background:radial-gradient(ellipse at 50% 40%, #5a4634, #43332612 70%);border:1px solid rgba(201,162,75,.25)}
+
+  .session-word{margin:26px 0 10px;font-size:13px;letter-spacing:.5em;text-indent:.5em;color:var(--ink-soft)}
+  .btn-quiet{margin-bottom:14px;padding:12px 40px;border-radius:24px;border:1px solid rgba(233,220,198,.18);
+    background:transparent;color:var(--ink-soft);font-size:14px;letter-spacing:.3em;text-indent:.3em;font-family:var(--serif);cursor:pointer}
+
+  /* ---------- 終了 ---------- */
+  #screen-done{justify-content:center;align-items:center;gap:26px;text-align:center}
+  .done-mark{font-size:56px;color:var(--gold);opacity:0;animation:fadein 2.4s ease forwards}
+  .done-word{font-size:15px;letter-spacing:.35em;text-indent:.35em;color:var(--ink-soft);opacity:0;animation:fadein 2.4s .6s ease forwards}
+  @keyframes fadein{to{opacity:1}}
+  #screen-done .btn-sub{width:200px;flex:none;opacity:0;animation:fadein 1.6s 1.4s ease forwards}
+
+  .toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:rgba(33,24,18,.92);
+    border:1px solid rgba(201,162,75,.4);color:var(--ink);padding:10px 20px;border-radius:10px;font-size:13px;
+    opacity:0;pointer-events:none;transition:opacity .4s;z-index:50}
+  .toast.show{opacity:1}
+
+  @media (prefers-reduced-motion: reduce){
+    .smoke{display:none}
+    .ember{animation:none}
+    .stick{transition:none}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ホーム -->
+  <div class="screen active" id="screen-home">
+    <header>
+      <div class="title">一炷</div>
+      <div class="subtitle">いっちゅう ・ 香が尽きるまでの坐</div>
+      <div class="rule"></div>
+    </header>
+
+    <div class="section-label">ヤントラ</div>
+    <div class="yantra-shelf" id="yantraShelf">
+      <button class="yantra-add" id="yantraAdd" title="画像を追加">＋</button>
+    </div>
+    <div class="shelf-hint" id="shelfHint">＋ から画像を登録すると、ここに並びます</div>
+    <input type="file" id="yantraFile" accept="image/*" hidden>
+
+    <div class="section-label">時間</div>
+    <div class="time-picker">
+      <button class="step-btn" id="minusBtn">−</button>
+      <div class="time-num"><span id="minView">20</span><small>分</small></div>
+      <button class="step-btn" id="plusBtn">＋</button>
+    </div>
+    <div class="presets" id="presets"></div>
+
+    <div class="start-wrap">
+      <button class="btn-main" id="startBtn">はじめる</button>
+    </div>
+  </div>
+
+  <!-- ヤントラ表示 -->
+  <div class="screen" id="screen-yantra">
+    <img class="yantra-view" id="yantraView" alt="ヤントラ">
+    <div class="yantra-actions">
+      <button class="btn-sub" id="yantraClose">閉じる</button>
+      <button class="btn-main" id="yantraStart">このまま はじめる</button>
+    </div>
+  </div>
+
+  <!-- 坐 -->
+  <div class="screen" id="screen-session">
+    <div class="session-top"></div>
+    <div class="incense-area" id="incenseArea">
+      <div class="stick-zone">
+        <div class="stick" id="stick"><div class="ember"></div></div>
+      </div>
+      <div class="burner"></div>
+    </div>
+    <div class="session-word">坐</div>
+    <button class="btn-quiet" id="endEarlyBtn">終える</button>
+  </div>
+
+  <!-- 終了 -->
+  <div class="screen" id="screen-done">
+    <div class="done-mark">円</div>
+    <div class="done-word">香一炷、坐り終えました</div>
+    <button class="btn-sub" id="backBtn">もどる</button>
+  </div>
+
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ================= 状態 ================= */
+let minutes = 20;
+const MIN = 1, MAX = 99;
+let sessionTimer = null;
+let startTime = 0, durationMs = 0;
+let wakeLock = null;
+let smokeTimer = null;
+const STICK_FULL = Math.min(300, window.innerHeight * 0.38) - 14;
+
+const $ = id => document.getElementById(id);
+const screens = ["home","yantra","session","done"];
+function show(name){
+  screens.forEach(s => $("screen-"+s).classList.toggle("active", s===name));
+}
+function toast(msg){
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  setTimeout(()=>t.classList.remove("show"), 2600);
+}
+
+/* ================= 時間選択 ================= */
+const PRESETS = [5,10,15,20,30,45];
+function renderTime(){
+  $("minView").textContent = minutes;
+  document.querySelectorAll(".preset").forEach(b=>{
+    b.classList.toggle("on", Number(b.dataset.m)===minutes);
+  });
+}
+PRESETS.forEach(m=>{
+  const b = document.createElement("button");
+  b.className = "preset"; b.dataset.m = m; b.textContent = m+"分";
+  b.onclick = ()=>{ minutes = m; renderTime(); };
+  $("presets").appendChild(b);
+});
+let holdInt = null;
+function bindStep(btn, delta){
+  const step = ()=>{ minutes = Math.min(MAX, Math.max(MIN, minutes+delta)); renderTime(); };
+  btn.addEventListener("click", step);
+  btn.addEventListener("pointerdown", ()=>{ holdInt = setTimeout(function rep(){ step(); holdInt = setTimeout(rep, 90); }, 500); });
+  ["pointerup","pointerleave","pointercancel"].forEach(ev=>btn.addEventListener(ev, ()=>clearTimeout(holdInt)));
+}
+bindStep($("minusBtn"), -1);
+bindStep($("plusBtn"), +1);
+renderTime();
+
+/* ================= 鐘（Web Audio） ================= */
+let actx = null, master = null;
+function audioInit(){
+  if(!actx){
+    actx = new (window.AudioContext || window.webkitAudioContext)();
+    master = actx.createGain();
+    master.gain.value = 0.55;
+    master.connect(actx.destination);
+  }
+  if(actx.state === "suspended") actx.resume();
+}
+function strikeBell(when){
+  // 中くらいの高さのおりん：基音 ~470Hz ＋ 非整数倍音
+  const f0 = 470;
+  const partials = [
+    {r:1.000, g:0.90, d:9.0},
+    {r:1.004, g:0.35, d:8.0},   // わずかにずらして「うなり」を作る
+    {r:2.740, g:0.34, d:5.5},
+    {r:5.420, g:0.16, d:3.5},
+    {r:8.100, g:0.07, d:2.0},
+  ];
+  partials.forEach(p=>{
+    const o = actx.createOscillator();
+    const g = actx.createGain();
+    o.type = "sine";
+    o.frequency.value = f0 * p.r;
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.exponentialRampToValueAtTime(p.g * 0.5, when + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + p.d);
+    o.connect(g); g.connect(master);
+    o.start(when); o.stop(when + p.d + 0.1);
+  });
+  // 打撃音（短いノイズ）
+  const len = actx.sampleRate * 0.03;
+  const buf = actx.createBuffer(1, len, actx.sampleRate);
+  const ch = buf.getChannelData(0);
+  for(let i=0;i<len;i++) ch[i] = (Math.random()*2-1) * (1 - i/len);
+  const src = actx.createBufferSource(); src.buffer = buf;
+  const ng = actx.createGain(); ng.gain.value = 0.10;
+  const bp = actx.createBiquadFilter(); bp.type="bandpass"; bp.frequency.value = f0*2.7; bp.Q.value = 1.2;
+  src.connect(bp); bp.connect(ng); ng.connect(master);
+  src.start(when);
+}
+function bellStart3(){
+  const t = actx.currentTime + 0.05;
+  strikeBell(t); strikeBell(t + 4.5); strikeBell(t + 9.0);
+}
+function bellEnd1(){
+  strikeBell(actx.currentTime + 0.05);
+}
+
+/* ================= 坐（セッション） ================= */
+async function acquireWakeLock(){
+  try{ if("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen"); }catch(e){}
+}
+function releaseWakeLock(){
+  if(wakeLock){ wakeLock.release().catch(()=>{}); wakeLock = null; }
+}
+document.addEventListener("visibilitychange", ()=>{
+  if(document.visibilityState === "visible" && sessionTimer) acquireWakeLock();
+});
+
+function spawnSmoke(){
+  const area = $("incenseArea");
+  const zone = area.querySelector(".stick-zone");
+  const s = document.createElement("div");
+  s.className = "smoke";
+  const stickH = $("stick").offsetHeight;
+  s.style.bottom = (34 + stickH) + "px";
+  s.style.setProperty("--drift", (Math.random()*36-18) + "px");
+  s.style.animation = "rise " + (4.5 + Math.random()*2) + "s ease-out forwards";
+  zone.appendChild(s);
+  setTimeout(()=>s.remove(), 7000);
+}
+
+function startSession(){
+  audioInit();
+  durationMs = minutes * 60 * 1000;
+  startTime = Date.now();
+  $("stick").style.height = STICK_FULL + "px";
+  show("session");
+  acquireWakeLock();
+  bellStart3();
+
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if(!reduced) smokeTimer = setInterval(spawnSmoke, 1400);
+
+  sessionTimer = setInterval(()=>{
+    const elapsed = Date.now() - startTime;
+    const frac = Math.max(0, 1 - elapsed / durationMs);
+    $("stick").style.height = Math.max(2, STICK_FULL * frac) + "px";
+    if(elapsed >= durationMs) finishSession(true);
+  }, 1000);
+}
+
+function finishSession(withBell){
+  clearInterval(sessionTimer); sessionTimer = null;
+  clearInterval(smokeTimer); smokeTimer = null;
+  releaseWakeLock();
+  if(withBell) bellEnd1();
+  show("done");
+}
+
+$("startBtn").onclick = startSession;
+$("endEarlyBtn").onclick = ()=>finishSession(true);
+$("backBtn").onclick = ()=>show("home");
+
+/* ================= 保存（環境で自動切替） =================
+   1. Claudeのチャット内       → window.storage
+   2. ふつうのブラウザ         → IndexedDB
+   3. どちらも使えないとき     → その場しのぎ（閉じると消える） */
+let memStore = {};
+let backend = "memory";
+
+/* --- IndexedDB の小さな包み --- */
+let idb = null;
+function idbOpen(){
+  return new Promise((res, rej)=>{
+    const req = indexedDB.open("icchu", 1);
+    req.onupgradeneeded = ()=>req.result.createObjectStore("kv");
+    req.onsuccess = ()=>res(req.result);
+    req.onerror = ()=>rej(req.error);
+  });
+}
+function idbReq(mode, fn){
+  return new Promise((res, rej)=>{
+    const tx = idb.transaction("kv", mode);
+    const req = fn(tx.objectStore("kv"));
+    req.onsuccess = ()=>res(req.result);
+    req.onerror = ()=>rej(req.error);
+  });
+}
+
+async function storageInit(){
+  if(typeof window.storage !== "undefined" && window.storage?.get){
+    backend = "claude";
+    return;
+  }
+  try{
+    if("indexedDB" in window){
+      idb = await idbOpen();
+      backend = "idb";
+      return;
+    }
+  }catch(e){}
+  backend = "memory";
+  toast("この環境では保存ができないため、画像は今回だけの表示になります");
+}
+
+async function stGet(key){
+  try{
+    if(backend === "claude"){ const r = await window.storage.get(key); return r ? r.value : null; }
+    if(backend === "idb"){ const v = await idbReq("readonly", s=>s.get(key)); return v ?? null; }
+  }catch(e){ return memStore[key] ?? null; }
+  return memStore[key] ?? null;
+}
+async function stSet(key, val){
+  try{
+    if(backend === "claude"){ await window.storage.set(key, val); return; }
+    if(backend === "idb"){ await idbReq("readwrite", s=>s.put(val, key)); return; }
+  }catch(e){
+    backend = "memory";
+    toast("保存に失敗したため、画像は今回だけの表示になります");
+  }
+  memStore[key] = val;
+}
+async function stDelete(key){
+  try{
+    if(backend === "claude"){ await window.storage.delete(key); return; }
+    if(backend === "idb"){ await idbReq("readwrite", s=>s.delete(key)); return; }
+  }catch(e){}
+  delete memStore[key];
+}
+async function stList(prefix){
+  try{
+    if(backend === "claude"){ const r = await window.storage.list(prefix); return r ? r.keys : []; }
+    if(backend === "idb"){
+      const keys = await idbReq("readonly", s=>s.getAllKeys());
+      return keys.filter(k=>String(k).startsWith(prefix));
+    }
+  }catch(e){}
+  return Object.keys(memStore).filter(k=>k.startsWith(prefix));
+}
+
+function fileToDataURL(file){
+  return new Promise((res, rej)=>{
+    const r = new FileReader();
+    r.onload = ()=>res(r.result);
+    r.onerror = ()=>rej(new Error("読み込みに失敗しました"));
+    r.readAsDataURL(file);
+  });
+}
+function compressImage(dataURL, maxSide=1200, quality=0.85){
+  return new Promise((res, rej)=>{
+    const img = new Image();
+    img.onload = ()=>{
+      let {width:w, height:h} = img;
+      if(Math.max(w,h) > maxSide){
+        const k = maxSide / Math.max(w,h);
+        w = Math.round(w*k); h = Math.round(h*k);
+      }
+      const c = document.createElement("canvas");
+      c.width = w; c.height = h;
+      const g = c.getContext("2d");
+      g.fillStyle = "#211812"; g.fillRect(0,0,w,h);   // 透過PNG対策
+      g.drawImage(img, 0, 0, w, h);
+      res(c.toDataURL("image/jpeg", quality));
+    };
+    img.onerror = ()=>rej(new Error("画像を開けませんでした"));
+    img.src = dataURL;
+  });
+}
+
+async function renderShelf(){
+  const shelf = $("yantraShelf");
+  shelf.querySelectorAll(".yantra-thumb").forEach(el=>el.remove());
+  const keys = (await stList("yantra:")).sort();
+  $("shelfHint").style.display = keys.length ? "none" : "block";
+  for(const key of keys){
+    const data = await stGet(key);
+    if(!data) continue;
+    const d = document.createElement("div");
+    d.className = "yantra-thumb";
+    const img = document.createElement("img");
+    img.src = data; img.alt = "ヤントラ";
+    img.onclick = ()=>{ $("yantraView").src = data; show("yantra"); };
+    const del = document.createElement("button");
+    del.className = "del"; del.textContent = "×"; del.title = "削除";
+    del.onclick = async (e)=>{
+      e.stopPropagation();
+      if(confirm("この画像を削除しますか？")){ await stDelete(key); renderShelf(); }
+    };
+    d.appendChild(img); d.appendChild(del);
+    shelf.insertBefore(d, $("yantraAdd"));
+  }
+}
+
+$("yantraAdd").onclick = ()=>$("yantraFile").click();
+$("yantraFile").onchange = async (e)=>{
+  const file = e.target.files[0];
+  e.target.value = "";
+  if(!file) return;
+  try{
+    const raw = await fileToDataURL(file);
+    const small = await compressImage(raw);
+    await stSet("yantra:" + Date.now(), small);
+    renderShelf();
+  }catch(err){
+    toast("画像の登録に失敗しました");
+  }
+};
+$("yantraClose").onclick = ()=>show("home");
+$("yantraStart").onclick = startSession;
+
+storageInit().then(renderShelf);
+</script>
+</body>
+</html>
